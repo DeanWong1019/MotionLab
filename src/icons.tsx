@@ -213,3 +213,49 @@ export function CloseIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function CircleCheckIcon(props: IconProps) {
+  return (
+    <svg
+      className="ui-icon"
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      <g>
+        <circle cx="8" cy="8" r="6" fill="currentColor" fillOpacity="0.16" stroke="none" />
+        <circle cx="8" cy="8" r="6" />
+        <path d="M5.25 8.25 L7.25 10.25 L10.75 6.25" />
+      </g>
+    </svg>
+  );
+}
+
+export function LoaderCircleIcon(props: IconProps) {
+  return (
+    <svg
+      className="ui-icon"
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      <g>
+        <path d="M14 8 A6 6 0 1 1 8 2" />
+      </g>
+    </svg>
+  );
+}

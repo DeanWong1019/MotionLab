@@ -10,6 +10,7 @@ import {
   type SyntheticEvent,
   type ReactNode,
 } from "react";
+import { LoaderCircleIcon } from "@/icons";
 
 /*
  * Button – a single self-contained file, clean style.
@@ -152,19 +153,7 @@ const hideBroken = (event: SyntheticEvent<HTMLElement>) => {
 };
 
 /** Shown in place of the left icon while loading */
-const Spinner = () => (
-  <svg
-    className="ui-buttonc__spinner"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={2}
-    strokeLinecap="round"
-  >
-    <circle cx="12" cy="12" r="8.5" opacity={0.2} />
-    <path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5" />
-  </svg>
-);
+const Spinner = () => <LoaderCircleIcon className="ui-buttonc__spinner" />;
 
 /** A stable id per icon component, so swapping e.g. <CopyIcon /> for <CheckIcon /> counts as a change */
 const ids = new WeakMap<object, number>();

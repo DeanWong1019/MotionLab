@@ -10,6 +10,7 @@ import {
   AlertIcon,
   ArrowLeftIcon,
   CheckIcon,
+  CircleCheckIcon,
   CloseIcon,
   CodeIcon,
   CopyIcon,
@@ -161,13 +162,20 @@ export default function App() {
       if (ok) {
         toast.success("已复制 AI 指令", {
           description: `${item.title} · 包含完整源码与集成约束`,
+          icon: <CircleCheckIcon />,
         });
       } else {
-        toast.error("复制失败", { description: "请检查浏览器剪贴板权限" });
+        toast.error("复制失败", {
+          description: "请检查浏览器剪贴板权限",
+          icon: <AlertIcon />,
+        });
       }
     } catch {
       setFeedbackMap((prev) => ({ ...prev, [key]: "failed" }));
-      toast.error("复制失败", { description: "读取动效源码时出错" });
+      toast.error("复制失败", {
+        description: "读取动效源码时出错",
+        icon: <AlertIcon />,
+      });
     }
 
     timersRef.current[key] = window.setTimeout(() => {
@@ -423,7 +431,12 @@ export default function App() {
             filename={codeItem ? `${getBaseDir(codeItem)}${activeFile}`.replace(/^\.\//, "") : activeFile}
             showLineNumbers
             copyable
-            onCopy={() => toast.success("已复制源码", { description: activeFile })}
+            onCopy={() =>
+              toast.success("已复制源码", {
+                description: activeFile,
+                icon: <CircleCheckIcon />,
+              })
+            }
           />
         </div>
       </aside>

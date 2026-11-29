@@ -15,6 +15,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { CloseIcon } from "@/icons";
 
 /*
  * Toaster – calm toasts with an imperative API, in a single self-contained file.
@@ -210,11 +211,7 @@ function StatusIcon() {
   );
 }
 
-const CloseGlyph = () => (
-  <svg viewBox="0 0 24 24" className="ui-ts__glyph" aria-hidden="true">
-    <path d="M7.5 7.5l9 9M16.5 7.5l-9 9" />
-  </svg>
-);
+const CloseGlyph = () => <CloseIcon className="ui-ts__glyph" />;
 
 /* ---------- One toast ---------- */
 
