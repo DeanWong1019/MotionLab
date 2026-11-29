@@ -5,7 +5,16 @@
   --border-hover: rgba(255, 255, 255, 0.2);
   --text: #f3f5f4;
   --muted: #8b948f;
-  --accent: #52cc86;
+  --accent: #ffffff;
+
+  /* affectUI theme tokens */
+  --aui-primary: #ffffff;
+  --aui-on-primary: #0a0a0a;
+  --aui-radius: 8px;
+  --aui-surface: #141615;
+  --aui-border: rgba(255, 255, 255, 0.14);
+  --aui-border-strong: rgba(255, 255, 255, 0.26);
+  --aui-focus: rgba(255, 255, 255, 0.8);
 }
 
 *,
@@ -87,19 +96,42 @@ body {
   gap: 24px;
 }
 
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+.effect-card {
+  --aui-radius-lg: 12px;
+  padding: 0;
+  gap: 0;
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  transition: border-color 0.2s ease, transform 0.2s ease;
 }
 
-.card:hover {
-  border-color: var(--border-hover);
-  transform: translateY(-2px);
+.effect-card:hover {
+  box-shadow: var(--ui-crdc-shadow-hover);
+}
+
+.effect-card-inner {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.effect-card .ui-crdc__title {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.effect-card .ui-crdc__title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.effect-card .ui-crdc__title a:hover {
+  opacity: 0.82;
+}
+
+.effect-card .ui-crdc__action {
+  height: 22px;
 }
 
 .card-preview {
@@ -132,6 +164,9 @@ body {
 }
 
 .card-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   padding: 6px 12px;
   border-radius: 999px;
   background: rgba(8, 8, 8, 0.82);
@@ -145,6 +180,11 @@ body {
   cursor: pointer;
   pointer-events: auto;
   transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.ui-icon {
+  display: block;
+  flex-shrink: 0;
 }
 
 .card-open:hover {
@@ -200,6 +240,9 @@ body {
 }
 
 .viewer-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   padding: 7px 14px;
   border-radius: 999px;
   background: rgba(16, 18, 17, 0.82);
@@ -319,67 +362,9 @@ body {
 .code-toolbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 20px;
+  padding: 12px 20px;
   border-bottom: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.02);
-}
-
-.code-tabs {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  overflow-x: auto;
-}
-
-.code-tab {
-  padding: 5px 11px;
-  border-radius: 6px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--muted);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
-}
-
-.code-tab:hover {
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.code-tab.is-active {
-  color: var(--accent);
-  background: rgba(82, 204, 134, 0.1);
-  border-color: rgba(82, 204, 134, 0.32);
-}
-
-.code-copy-btn {
-  padding: 5px 12px;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text);
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
-}
-
-.code-copy-btn:hover {
-  border-color: var(--accent);
-  background: rgba(82, 204, 134, 0.14);
-}
-
-.code-copy-btn.is-copied {
-  color: #080808;
-  background: var(--accent);
-  border-color: var(--accent);
 }
 
 .code-body {
@@ -388,73 +373,22 @@ body {
   padding: 16px 20px 24px;
 }
 
-.code-pre {
-  margin: 0;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12.5px;
-  line-height: 1.65;
-  color: #dbe3df;
-  tab-size: 2;
-  white-space: pre;
-}
-
-.card-body {
-  padding: 18px 20px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.card-head h2 {
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-.card-head h2 a {
-  color: var(--text);
-  text-decoration: none;
-}
-
-.card-head h2 a:hover {
-  color: var(--accent);
-}
-
-.card-tech {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11px;
-  color: var(--accent);
-  white-space: nowrap;
-}
-
-.card-desc {
-  font-size: 13px;
-  color: var(--muted);
-  line-height: 1.55;
-}
-
 .card-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 2px;
 }
 
-.tag {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11px;
-  color: rgba(243, 245, 244, 0.7);
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 4px;
-  padding: 2px 7px;
+.card-fullscreen-btn,
+.viewer-glass-btn {
+  --aui-surface: rgba(16, 18, 17, 0.82);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.copy-prompt-btn.is-copied {
+  --aui-primary: #d8dcd9;
+  --aui-on-primary: #0a0a0a;
 }
 
 @media (max-width: 520px) {
