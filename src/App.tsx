@@ -81,7 +81,9 @@ function formatCodeBlocks(loadedFiles: LoadedFile[]) {
     .join("\n\n");
 }
 
-type TunedParams = { configName: string; changed: Record<string, number> };
+// Tuned values are numbers for sliders and hex strings for colors.
+type ParamValue = number | string;
+type TunedParams = { configName: string; changed: Record<string, ParamValue> };
 
 // Effects may expose window.__motionLabParams = { configName, get(), defaults } so the
 // copied prompt can include values the user tuned in the effect's control panel.
@@ -94,9 +96,9 @@ function readTunedParams(item: MotionEffect, key: string): TunedParams | null {
     try {
       const api = (frame?.contentWindow as any)?.__motionLabParams;
       if (!api) continue;
-      const current = api.get() as Record<string, number>;
-      const defaults = api.defaults as Record<string, number>;
-      const changed: Record<string, number> = {};
+      const current = api.get() as Record<string, ParamValue>;
+      const defaults = api.defaults as Record<string, ParamValue>;
+      const changed: Record<string, ParamValue> = {};
       for (const k of Object.keys(current)) if (current[k] !== defaults[k]) changed[k] = current[k];
       return { configName: api.configName ?? "config", changed };
     } catch {
@@ -130,6 +132,7 @@ function buildPrompt(item: MotionEffect, loadedFiles: LoadedFile[], tuned?: Tune
     "- **Lifecycle cleanup**: On unmount, cancel `requestAnimationFrame`, disconnect observers, remove all event listeners, and release WebGL/Canvas resources cleanly.",
     "- **SSR & StrictMode safe**: Guard browser-only globals (`window`, `document`, `devicePixelRatio`) and ensure React StrictMode double-mounting does not duplicate animation loops or contexts.",
     "- **Fidelity & props**: Preserve the visual appearance, motion feel, and pointer interactions while exposing sensible optional props (e.g. `className`, sizing).",
+    "- **Drop the demo control panel**: Any tuning UI in the source (the Tweakpane panel loaded from `../../vendor/…`, its CSS, Replay/Reset buttons, `window.__motionLabParams` and other debug globals) exists only for this demo gallery. Do not port it or install Tweakpane; instead expose the entries of the config object as typed optional props with the source values as defaults, and keep non-panel interactions such as double-click to replay.",
     "",
     ...(tuned && Object.keys(tuned.changed).length
       ? [
@@ -174,10 +177,47 @@ async function copyText(text: string) {
   return ok;
 }
 
+// The open viewer lives in the URL hash (#/view/<id>) so a refresh, a shared link or the
+// browser's back button all behave; a hash also works on GitHub Pages with no server rewrites.
+const VIEW_HASH = "#/view/";
+function itemFromHash(): MotionEffect | null {
+  if (typeof window === "undefined" || !window.location.hash.startsWith(VIEW_HASH)) return null;
+  const id = decodeURIComponent(window.location.hash.slice(VIEW_HASH.length));
+  return MOTION_LAB_EFFECTS.find((e) => e.id === id) ?? null;
+}
+
 export default function App() {
   const [feedbackMap, setFeedbackMap] = useState<Record<string, CopyFeedback>>({});
 
-  const [viewerItem, setViewerItem] = useState<MotionEffect | null>(null);
+  const [viewerItem, setViewerItem] = useState<MotionEffect | null>(itemFromHash);
+  // true when the viewer was opened by a click here, so closing can step back in history
+  const openedHereRef = useRef(false);
+
+  const openViewer = useCallback((item: MotionEffect) => {
+    openedHereRef.current = true;
+    window.location.hash = `${VIEW_HASH}${encodeURIComponent(item.id)}`; // hashchange syncs state
+  }, []);
+
+  const closeViewer = useCallback(() => {
+    if (openedHereRef.current) {
+      openedHereRef.current = false;
+      window.history.back(); // drop the #/view entry we pushed; hashchange closes the viewer
+    } else {
+      // landed here from a refresh or a shared link: strip the hash without leaving the site
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      setViewerItem(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const next = itemFromHash();
+      if (!next) openedHereRef.current = false;
+      setViewerItem(next);
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
   const [codeItem, setCodeItem] = useState<MotionEffect | null>(null);
   const [activeFile, setActiveFile] = useState<string>("");
   const [codeContent, setCodeContent] = useState<string>("Loading...");
@@ -256,7 +296,7 @@ export default function App() {
       if (codeItem) {
         setCodeItem(null);
       } else if (viewerItem) {
-        setViewerItem(null);
+        closeViewer();
       }
     };
 
@@ -264,7 +304,7 @@ export default function App() {
     return () => {
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [codeItem, viewerItem]);
+  }, [codeItem, viewerItem, closeViewer]);
 
   const renderCopyPromptButton = (key: string, item: MotionEffect) => {
     const status = feedbackMap[key] || "idle";
@@ -321,7 +361,9 @@ export default function App() {
             return (
               <Card as="article" key={item.id} className="effect-card">
                 <div className="card-preview">
-                  <iframe src={url} title={item.title} loading="lazy" tabIndex={-1} />
+                  {/* ?cover asks the effect to render its source defaults (e.g. Original Blue)
+                      instead of values saved from the panel, so covers stay consistent */}
+                  <iframe src={`${url}?cover`} title={item.title} loading="lazy" tabIndex={-1} />
                   <div className="card-actions">
                     <Button
                       variant="secondary"
@@ -332,7 +374,7 @@ export default function App() {
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
-                        setViewerItem(item);
+                        openViewer(item);
                       }}
                     >
                       全屏体验
@@ -371,7 +413,7 @@ export default function App() {
             icon={<ArrowLeftIcon />}
             id="viewer-close"
             className="viewer-glass-btn"
-            onClick={() => setViewerItem(null)}
+            onClick={closeViewer}
           >
             返回画廊
           </Button>
@@ -392,12 +434,18 @@ export default function App() {
             </Button>
           </div>
         </div>
-        <iframe
-          className="viewer-frame"
-          id="viewer-frame"
-          title="Fullscreen Effect Preview"
-          src={viewerItem ? getEntryUrl(viewerItem) : "about:blank"}
-        />
+        {/* A fresh iframe per open: changing an existing iframe's src adds a browser history
+            entry, which would make Back (and closeViewer's history.back()) blank the frame
+            instead of closing the viewer. A new iframe's first load adds no entry. */}
+        {viewerItem && (
+          <iframe
+            key={viewerItem.id}
+            className="viewer-frame"
+            id="viewer-frame"
+            title="Fullscreen Effect Preview"
+            src={getEntryUrl(viewerItem)}
+          />
+        )}
       </div>
 
       {/* Slide-out source code drawer */}

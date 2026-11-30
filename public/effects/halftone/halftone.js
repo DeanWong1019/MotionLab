@@ -354,6 +354,34 @@
 
   // ---- parameter panel ----
   const DEFAULTS = { ...C };
+  // Tuned values survive reloads: only the entries that differ from DEFAULTS are kept in
+  // localStorage, and only the Reset button clears them. DEFAULTS stays the source values,
+  // so the gallery's "copy prompt" still reports exactly what was changed.
+  const STORE_KEY = "motionlab:halftone:params";
+  function loadSaved() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+      if (!saved || typeof saved !== "object") return;
+      for (const [k, v] of Object.entries(saved)) {
+        if (!(k in DEFAULTS) || typeof v !== typeof DEFAULTS[k]) continue; // ignore stale/foreign keys
+        if (typeof v === "number" && !Number.isFinite(v)) continue;
+        C[k] = v;
+      }
+    } catch { /* storage blocked or corrupt: run with defaults */ }
+  }
+  function saveParams() {
+    try {
+      const changed = {};
+      for (const k of Object.keys(DEFAULTS)) {
+        // slider steps leave float noise (0.9500000000000001); keep values clean for storage and prompts
+        if (typeof C[k] === "number") C[k] = +C[k].toFixed(6);
+        if (C[k] !== DEFAULTS[k]) changed[k] = C[k];
+      }
+      if (Object.keys(changed).length) localStorage.setItem(STORE_KEY, JSON.stringify(changed));
+      else localStorage.removeItem(STORE_KEY);
+    } catch { /* storage blocked: tuning still works for this session */ }
+  }
+  loadSaved();
   // lets the gallery's "copy prompt" button read the live parameter values
   window.__motionLabParams = { configName: "C", get: () => ({ ...C }), defaults: DEFAULTS };
   const SCHEMA = {
@@ -382,53 +410,43 @@
     },
   };
 
-  function buildPanel() {
+  // Tweakpane 4 (MIT, vendored in /public/vendor) builds the panel. It is an ES module, so it
+  // is pulled in with a dynamic import; if it fails to load, the effect still runs without UI.
+  const TWEAKPANE_URL = "../../vendor/tweakpane-4.0.5.min.js";
+  async function buildPanel() {
     if (window.innerWidth < 640) return; // gallery thumbnails stay clean
+    let Pane;
+    try { ({ Pane } = await import(TWEAKPANE_URL)); } catch (err) { console.warn("[halftone] panel unavailable:", err); return; }
+
     const css = document.createElement("style");
     css.textContent = `
-      .hp{position:fixed;top:var(--hp-top,16px);right:16px;width:264px;max-height:calc(100vh - var(--hp-top,16px) - 16px);display:flex;flex-direction:column;
-        background:rgba(24,24,24,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.09);
-        border-radius:12px;color:#ddd;font:11px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;z-index:10;box-shadow:0 8px 32px rgba(0,0,0,.45)}
-      .hp-head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;cursor:pointer;user-select:none;font-weight:600;letter-spacing:.04em}
-      .hp.closed .hp-body{display:none}
-      .hp-body{overflow-y:auto;padding:0 12px 12px}
-      .hp-actions{display:flex;gap:6px;margin-bottom:8px}
-      .hp button{flex:1;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:#eee;border-radius:6px;padding:6px 0;font:inherit;cursor:pointer}
-      .hp button:hover{background:rgba(255,255,255,.14)}
-      .hp details{border-top:1px solid rgba(255,255,255,.07);padding:6px 0}
-      .hp summary{cursor:pointer;padding:4px 0;color:#fff;text-transform:uppercase;letter-spacing:.08em;font-size:10px}
-      .hp label{display:grid;grid-template-columns:1fr 46px;gap:2px 8px;align-items:center;margin:7px 0 0}
-      .hp label span{color:#aaa}.hp label output{text-align:right;color:#fff;font-variant-numeric:tabular-nums}
-      .hp input[type=range]{grid-column:1/3;width:100%;height:14px;accent-color:#eee;margin:0}
+      .ht-pane{position:fixed;top:var(--hp-top,16px);right:16px;width:280px;max-height:calc(100vh - var(--hp-top,16px) - 16px);
+        overflow-y:auto;z-index:10;border-radius:8px;box-shadow:0 8px 32px rgba(0,0,0,.45)}
+      .ht-pane .pane-btn-row{display:flex}.ht-pane .pane-btn-row>*{flex:1;min-width:0}.ht-pane .pane-btn-row>:first-child{padding-right:2px}.ht-pane .pane-btn-row>:last-child{padding-left:2px}
+      .ht-pane .tp-rotv{--tp-base-background-color:rgba(24,24,24,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
     `;
     document.head.appendChild(css);
     // embedded in the gallery viewer: keep clear of its floating top bar
     if (window.self !== window.top) document.documentElement.style.setProperty("--hp-top", "84px");
-    const root = document.createElement("div"); root.className = "hp";
-    root.innerHTML = '<div class="hp-head"><span>HALFTONE CONTROLS</span><span class="hp-chev">–</span></div><div class="hp-body"><div class="hp-actions"><button data-a="replay">Replay</button><button data-a="reset">Reset</button></div></div>';
-    const body = root.querySelector(".hp-body");
-    const inputs = [];
-    const decimals = (st) => (String(st).split(".")[1] || "").length;
+    const host = document.createElement("div"); host.className = "ht-pane";
+    document.body.appendChild(host);
+
+    const pane = new Pane({ container: host, title: "Halftone" });
+    const replayBtn = pane.addButton({ title: "Replay" });
+    replayBtn.on("click", reset);
+    const resetBtn = pane.addButton({ title: "Reset" });
+    resetBtn.on("click", () => { Object.assign(C, DEFAULTS); pane.refresh(); saveParams(); reset(); });
+    // Tweakpane stacks buttons; sit Replay and Reset side by side in one row
+    const row = document.createElement("div"); row.className = "pane-btn-row";
+    replayBtn.element.before(row); row.append(replayBtn.element, resetBtn.element);
     for (const [group, items] of Object.entries(SCHEMA)) {
-      const d = document.createElement("details"); d.open = group === "Structure" || group === "Grid";
-      d.innerHTML = `<summary>${group}</summary>`;
-      for (const [key, [mn, mx, st]] of Object.entries(items)) {
-        const l = document.createElement("label");
-        l.innerHTML = `<span>${key}</span><output></output><input type="range" min="${mn}" max="${mx}" step="${st}">`;
-        const inp = l.querySelector("input"), out = l.querySelector("output");
-        const show = () => { inp.value = C[key]; out.textContent = Number(C[key]).toFixed(decimals(st)); };
-        inp.addEventListener("input", () => { C[key] = parseFloat(inp.value); out.textContent = C[key].toFixed(decimals(st)); });
-        inputs.push(show); show(); d.appendChild(l);
-      }
-      body.appendChild(d);
+      const f = pane.addFolder({ title: group, expanded: group === "Structure" || group === "Grid" });
+      for (const [key, [min, max, step]] of Object.entries(items)) f.addBinding(C, key, { min, max, step });
     }
-    root.querySelector(".hp-head").addEventListener("click", () => {
-      root.classList.toggle("closed"); root.querySelector(".hp-chev").textContent = root.classList.contains("closed") ? "+" : "–";
-    });
-    root.querySelector('[data-a="replay"]').addEventListener("click", reset);
-    root.querySelector('[data-a="reset"]').addEventListener("click", () => { Object.assign(C, DEFAULTS); inputs.forEach((f) => f()); reset(); });
-    root.addEventListener("pointermove", (e) => e.stopPropagation());
-    document.body.appendChild(root);
+    host.addEventListener("pointermove", (e) => e.stopPropagation());
+    host.addEventListener("dblclick", (e) => e.stopPropagation());
+    pane.on("change", saveParams);
+    window.__halftonePane = pane; // handy for debugging / exportState()
   }
 
   // ---- input ----
