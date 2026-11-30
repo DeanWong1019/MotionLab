@@ -25,4 +25,17 @@ export const MOTION_LAB_EFFECTS: MotionEffect[] = [
     accent: "#52cc86",
     createdAt: "2026-11-25",
   },
+  {
+    id: "halftone",
+    title: "Halftone Dot Grid",
+    subtitle: "交互式半调点阵：呼吸核心、环形波与光标涟漪",
+    promptNotes:
+      "Pure Canvas2D hex-offset dot grid (7px spacing, no WebGL/video). Each frame sums amplitude fields into one dot radius+alpha per dot: warped-noise core disc with breathing radius, two animated rings with angular runners, inward/outward/halo gaussian cells, SDF outline shapes morphing between square/circle/triangle, and a cursor trail with expanding hover ripples. Entry animation: an expanding wavefront, then layers stagger in. All tunables live in one config object C (also exposed via a built-in controls panel); the panel is optional UI and the K-scale in resize() shrinks the 720px design for small containers. Interactions: move the cursor to paint a trail; double-click to replay.",
+    tech: "Canvas 2D",
+    tags: ["Canvas", "Halftone", "Interactive", "Procedural"],
+    path: "./effects/halftone/",
+    files: ["index.html", "style.css", "halftone.js"],
+    accent: "#f5f5f5",
+    createdAt: "2026-11-29",
+  },
 ];

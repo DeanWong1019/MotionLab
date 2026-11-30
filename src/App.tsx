@@ -14,7 +14,6 @@ import {
   CloseIcon,
   CodeIcon,
   CopyIcon,
-  ExternalLinkIcon,
   MaximizeIcon,
 } from "./icons";
 
@@ -82,7 +81,32 @@ function formatCodeBlocks(loadedFiles: LoadedFile[]) {
     .join("\n\n");
 }
 
-function buildPrompt(item: MotionEffect, loadedFiles: LoadedFile[]) {
+type TunedParams = { configName: string; changed: Record<string, number> };
+
+// Effects may expose window.__motionLabParams = { configName, get(), defaults } so the
+// copied prompt can include values the user tuned in the effect's control panel.
+function readTunedParams(item: MotionEffect, key: string): TunedParams | null {
+  const frames = [
+    key === "viewer" ? document.getElementById("viewer-frame") : null,
+    ...Array.from(document.querySelectorAll<HTMLIFrameElement>(".card-preview iframe")).filter((f) => f.title === item.title),
+  ] as (HTMLIFrameElement | null)[];
+  for (const frame of frames) {
+    try {
+      const api = (frame?.contentWindow as any)?.__motionLabParams;
+      if (!api) continue;
+      const current = api.get() as Record<string, number>;
+      const defaults = api.defaults as Record<string, number>;
+      const changed: Record<string, number> = {};
+      for (const k of Object.keys(current)) if (current[k] !== defaults[k]) changed[k] = current[k];
+      return { configName: api.configName ?? "config", changed };
+    } catch {
+      // cross-origin or not ready: ignore
+    }
+  }
+  return null;
+}
+
+function buildPrompt(item: MotionEffect, loadedFiles: LoadedFile[], tuned?: TunedParams | null) {
   const overviewLines = [
     `- **Effect**: ${item.title}`,
     `- **Summary**: ${item.subtitle}`,
@@ -107,6 +131,16 @@ function buildPrompt(item: MotionEffect, loadedFiles: LoadedFile[]) {
     "- **SSR & StrictMode safe**: Guard browser-only globals (`window`, `document`, `devicePixelRatio`) and ensure React StrictMode double-mounting does not duplicate animation loops or contexts.",
     "- **Fidelity & props**: Preserve the visual appearance, motion feel, and pointer interactions while exposing sensible optional props (e.g. `className`, sizing).",
     "",
+    ...(tuned && Object.keys(tuned.changed).length
+      ? [
+          "## Tuned Parameters",
+          `I adjusted these values in the live control panel. Use them as the defaults in place of the matching entries of \`${tuned.configName}\` in the reference source (all other values stay as in the source):`,
+          "```json",
+          JSON.stringify(tuned.changed, null, 2),
+          "```",
+          "",
+        ]
+      : []),
     "## Reference Source Files",
     "",
     formatCodeBlocks(loadedFiles),
@@ -156,7 +190,7 @@ export default function App() {
 
     try {
       const loaded = await loadAllEffectFiles(item);
-      const payload = buildPrompt(item, loaded);
+      const payload = buildPrompt(item, loaded, readTunedParams(item, key));
       const ok = await copyText(payload);
       setFeedbackMap((prev) => ({ ...prev, [key]: ok ? "copied" : "failed" }));
       if (ok) {
@@ -355,18 +389,6 @@ export default function App() {
               onClick={() => viewerItem && openCodeDrawer(viewerItem)}
             >
               代码
-            </Button>
-            <Button
-              variant="secondary"
-              size="md"
-              iconRight={<ExternalLinkIcon />}
-              id="viewer-standalone"
-              className="viewer-glass-btn"
-              onClick={() => {
-                if (viewerItem) window.open(getEntryUrl(viewerItem), "_blank", "noopener,noreferrer");
-              }}
-            >
-              独立页面
             </Button>
           </div>
         </div>
